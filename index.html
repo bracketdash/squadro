@@ -1,0 +1,307 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Squadro Helper</title>
+    <meta name="description" content="Play Squadro, or set up a game in progress, and see the best piece to move: MinnieMax looks ahead to find it, or plays either side." />
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/playset@1/playset.css" />
+    <link rel="stylesheet" href="styles.css" />
+    <script>try { document.documentElement.dataset.psTheme = localStorage.getItem("ps-theme") || "auto"; } catch (e) { document.documentElement.dataset.psTheme = "auto"; }</script>
+    <meta name="theme-color" content="#28343f" />
+  </head>
+  <body>
+    <main class="ps-app">
+      <header class="ps-header">
+        <h1>Squadro Helper</h1>
+        <div class="ps-header__tools">
+          <ps-help>
+            <h2>How to play Squadro</h2>
+            <p>Squadro is a race across the board and back. Your pieces cross paths with your opponent's, and a well-timed jump can send them back.</p>
+            <h3>The board</h3>
+            <p>Each player has five pieces, one in each of five lanes. Lime's pieces start on the left edge and travel right. Orange's pieces start on the top edge and travel down. Lime goes first.</p>
+            <h3>How a turn works</h3>
+            <p>Move one of your pieces along its lane. Each lane has its own speed: 1, 2 or 3 squares a turn. A lane that is fast on the way out is slow on the way back, and the other way around. The middle lane moves 2 both ways.</p>
+            <p>When a piece reaches the far side, it stops there, even if it had squares left to go. On a later turn it heads back the way it came.</p>
+            <h3>The rules</h3>
+            <p>If your piece runs into one or more of your opponent's pieces in a row, it <b>jumps</b> over all of them and stops on the first empty square past them. That ends its move.</p>
+            <p>Every piece you jump goes back to where its current trip started: the starting edge if it was on its way out, or the far side if it was on its way back.</p>
+            <h3>Winning</h3>
+            <p>The first player to bring four of their five pieces across the board and back home wins. If the same position comes up three times, the game is a draw.</p>
+            <h3>Tips</h3>
+            <ul>
+              <li>A jump can be worth several turns. Look for opponent pieces sitting just ahead of yours.</li>
+              <li>Before you move, check whether your piece will land right in the path of an opponent's piece that can jump it.</li>
+              <li>Slow pieces take many turns to get home, so get them moving early.</li>
+            </ul>
+          </ps-help>
+          <ps-theme-toggle></ps-theme-toggle>
+        </div>
+      </header>
+      <div class="ps-container ps-panes">
+        <div class="ps-pane">
+          <p class="ps-turn" id="status" aria-live="polite"></p>
+          <div class="board">
+          <div class="row">
+            <div class="empty"></div>
+            <button type="button" class="ps-plain vertical top orange down">
+              <span class="pips-left">
+                <span class="pip"></span>
+              </span>
+              <span class="pips-right">
+                <span class="pip"></span>
+              </span>
+            </button>
+            <button type="button" class="ps-plain vertical top orange down">
+              <span class="pips-left">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+              <span class="pips-right">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+            </button>
+            <button type="button" class="ps-plain vertical top orange down">
+              <span class="pips-left">
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+              <span class="pips-right">
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+            </button>
+            <button type="button" class="ps-plain vertical top orange down">
+              <span class="pips-left">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+              <span class="pips-right">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+            </button>
+            <button type="button" class="ps-plain vertical top orange down">
+              <span class="pips-left">
+                <span class="pip"></span>
+              </span>
+              <span class="pips-right">
+                <span class="pip"></span>
+              </span>
+            </button>
+            <div class="empty"></div>
+          </div>
+          <div class="row">
+            <button type="button" class="ps-plain horizontal left lime rightward">
+              <span class="pips-top">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+              <span class="pips-bottom">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+            </button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain horizontal right">
+              <span class="pips-top">
+                <span class="pip"></span>
+              </span>
+              <span class="pips-bottom">
+                <span class="pip"></span>
+              </span>
+            </button>
+          </div>
+          <div class="row">
+            <button type="button" class="ps-plain horizontal left lime rightward">
+              <span class="pips-top">
+                <span class="pip"></span>
+              </span>
+              <span class="pips-bottom">
+                <span class="pip"></span>
+              </span>
+            </button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain horizontal right">
+              <span class="pips-top">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+              <span class="pips-bottom">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+            </button>
+          </div>
+          <div class="row">
+            <button type="button" class="ps-plain horizontal left lime rightward">
+              <span class="pips-top">
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+              <span class="pips-bottom">
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+            </button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain horizontal right">
+              <span class="pips-top">
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+              <span class="pips-bottom">
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+            </button>
+          </div>
+          <div class="row">
+            <button type="button" class="ps-plain horizontal left lime rightward">
+              <span class="pips-top">
+                <span class="pip"></span>
+              </span>
+              <span class="pips-bottom">
+                <span class="pip"></span>
+              </span>
+            </button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain horizontal right">
+              <span class="pips-top">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+              <span class="pips-bottom">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+            </button>
+          </div>
+          <div class="row">
+            <button type="button" class="ps-plain horizontal left lime rightward">
+              <span class="pips-top">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+              <span class="pips-bottom">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+            </button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain cross"></button>
+            <button type="button" class="ps-plain horizontal right">
+              <span class="pips-top">
+                <span class="pip"></span>
+              </span>
+              <span class="pips-bottom">
+                <span class="pip"></span>
+              </span>
+            </button>
+          </div>
+          <div class="row">
+            <div class="empty"></div>
+            <button type="button" class="ps-plain vertical bottom">
+              <span class="pips-left">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+              <span class="pips-right">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+            </button>
+            <button type="button" class="ps-plain vertical bottom">
+              <span class="pips-left">
+                <span class="pip"></span>
+              </span>
+              <span class="pips-right">
+                <span class="pip"></span>
+              </span>
+            </button>
+            <button type="button" class="ps-plain vertical bottom">
+              <span class="pips-left">
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+              <span class="pips-right">
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+            </button>
+            <button type="button" class="ps-plain vertical bottom">
+              <span class="pips-left">
+                <span class="pip"></span>
+              </span>
+              <span class="pips-right">
+                <span class="pip"></span>
+              </span>
+            </button>
+            <button type="button" class="ps-plain vertical bottom">
+              <span class="pips-left">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+              <span class="pips-right">
+                <span class="pip"></span>
+                <span class="pip"></span>
+                <span class="pip"></span>
+              </span>
+            </button>
+            <div class="empty"></div>
+          </div>
+          </div>
+          <p class="hint ps-hint" id="hint"></p>
+        </div>
+        <div class="ps-pane ps-pane--middle">
+          <div class="tools">
+            <button type="button" id="switch-turn"></button>
+            <button type="button" id="edit">Edit board</button>
+            <button type="button" id="clear" hidden>Clear board</button>
+          </div>
+          <div class="minniemax"></div>
+        </div>
+      </div>
+    </main>
+    <script src="https://cdn.jsdelivr.net/npm/playset@1/playset.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/minnie-max@7/minnie-max.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/minnie-max@7/minnie-max-controls.js"></script>
+    <script src="squadro.js"></script>
+    <script src="app.js"></script>
+  </body>
+</html>
