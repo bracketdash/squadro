@@ -46,6 +46,7 @@ function render(minnie) {
     let label = `${MARK_NAME[mark] || "Empty"}, row ${r + 1}, column ${c + 1}`;
     if (isPicked) label += ", picked: tap to turn it around";
     else if (editing && lane.has(r + "," + c) && !MARK_CLASSES[mark]) label += ", move it here";
+    if (el.classList.contains("suggested")) label += ", best move";
     el.setAttribute("aria-label", label);
   }));
 
@@ -80,7 +81,7 @@ function hintText(minnie, player, over, aiTurn) {
   const { score, depth } = scores[0];
   if (score >= S.WIN) return `${S.NAMES[player]} can force a win: move the highlighted piece.`;
   if (score <= -S.WIN) return `${S.NAMES[3 - player]} can force a win from here. The highlighted piece holds out longest.`;
-  return `Best move, looking ${depth} moves ahead: the highlighted piece.`;
+  return `Best move, looking ${depth === 1 ? "1 move" : `${depth} moves`} ahead: the highlighted piece.`;
 }
 
 /* ---------- thinking ---------- */
@@ -146,6 +147,7 @@ function stopEditing(minnie) {
   const next = S.boardOf(places);
   if (next.flat().join("") !== state.flat().join("")) minnie.pushState(next, player);
   else if (player !== was) minnie.replaceState(state, player);
+  else if (minnie.isAiTurn()) minnie.replaceState(state, player); // nothing changed, but MinnieMax was given this side meanwhile
   else think(minnie); // nothing changed: just show the advice again
 }
 
@@ -153,6 +155,7 @@ new MinnieMax({
   el: document.querySelector(".minniemax"),
   localStorageKey: STORAGE_KEY,
   ...S.config, // the rules, and isValidState: a save from an older or broken copy keeps only the steps that make sense
+  isGameOver: ({ state }) => !!editing || S.isGameOver({ state }), // MinnieMax waits while the board is being edited
   onChange: ({ minnie }) => {
     // Undo and New Game drop an unfinished edit; a new choice in the control bar keeps it.
     if (editing && (minnie.history.length !== editing.length || minnie.getState() !== editing.top)) editing = null;
