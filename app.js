@@ -200,6 +200,7 @@ function stopEditing(minnie) {
 new MinnieMax({
   el: document.querySelector(".minniemax"),
   localStorageKey: STORAGE_KEY,
+  forceHighlight: "This helper is for finding good moves. It isn't a replacement for Squadro, so the best move always shows. To play without it, get the real game.",
   ...S.config, // the rules, and isValidState: a save from an older or broken copy keeps only the steps that make sense
   onChange: ({ minnie }) => {
     think(minnie);
