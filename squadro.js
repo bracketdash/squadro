@@ -293,11 +293,29 @@
   const isValidState = ({ state }) => placesOf(state) !== null;
 
   /** What MinnieMax needs, passed straight into its config. */
+  /**
+   * Where the last piece moved from and to, to mark it on the board. null when there isn't one
+   * to show: a new game, or a board that was edited.
+   */
+  const lastMove = (history) => {
+    const [before, now] = history.length > 1 ? history.slice(-2) : [];
+    if (!before) return null;
+    const { state, player } = before;
+    const move = getMoves({ state, player }).find((m) => getNextState({ state, player, move: m }).state.join() === now.state.join());
+    if (!move) return null;
+    // Lime has one piece in each row, orange one in each column.
+    const { ri, ci } = move;
+    const to = player === 1
+      ? [ri, now.state[ri].findIndex((cell) => cell === "<" || cell === ">")]
+      : [now.state.findIndex((row) => row[ci] === "^" || row[ci] === "v"), ci];
+    return { from: [ri, ci], to };
+  };
+
   const config = { initialState: initialState(), getMoves, getNextState, getStateScore, getStateKey, isGameOver, isValidState };
 
   const api = {
     NAMES, WIN, HOME, config, initialState, getMoves, getNextState, getStateScore, getStateKey, isGameOver, isValidState,
-    winnerOf, homeCount, cellOf, placesOf, boardOf, pieceAt, laneOf, placePiece, startPlaces,
+    winnerOf, homeCount, cellOf, placesOf, boardOf, pieceAt, laneOf, placePiece, startPlaces, lastMove,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.Squadro = api;
