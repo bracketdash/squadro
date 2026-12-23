@@ -13,25 +13,25 @@ const clearEl = document.getElementById("clear");
 const boardEl = document.querySelector(".board");
 const cells = Array.from(document.querySelectorAll(".board .row"), (row) => Array.from(row.children));
 
+let pickedPiece = null; // the piece picked up while the board is being edited
 let scores = null;  // MinnieMax's scored moves for the board shown, once they're in
-let editing = null; // { places, player, picked, top, length } while the board is being edited
 
 /* ---------- the position ---------- */
 
 /** What the board shows: the game, or the board being edited. */
-const shown = (minnie) => (editing ? { state: S.boardOf(editing.places), player: editing.player } : minnie.getState());
+const shown = (minnie) => (minnie.editing ? { state: S.boardOf(minnie.editing.state.places), player: minnie.editing.player } : minnie.getState());
 
 /* ---------- drawing ---------- */
 
 function render(minnie) {
   const { state, player } = shown(minnie);
-  const drawn = !editing && minnie.isDrawByRepetition(); // the same position came up a third time
+  const drawn = !minnie.editing && minnie.isDrawByRepetition(); // the same position came up a third time
   const over = S.isGameOver({ state }) || drawn;
-  const aiTurn = !editing && minnie.isAiTurn(); // MinnieMax is choosing its own move
-  const best = !editing && !over && scores && scores.length ? scores[0].move : null;
+  const aiTurn = minnie.isAiTurn(); // MinnieMax is choosing its own move
+  const best = !minnie.editing && !over && scores ? scores[0].move : null;
   // Editing: the picked piece, and the squares of its lane it could go to.
-  const picked = editing && editing.picked;
-  const pickedAt = picked ? S.cellOf(picked.player, picked.k, editing.places[picked.player][picked.k]) : null;
+  const picked = minnie.editing && pickedPiece;
+  const pickedAt = picked ? S.cellOf(picked.player, picked.k, minnie.editing.state.places[picked.player][picked.k]) : null;
   const lane = new Set(picked ? S.laneOf(picked.player, picked.k).map(([r, c]) => r + "," + c) : []);
 
   cells.forEach((row, r) => row.forEach((el, c) => {
@@ -45,13 +45,13 @@ function render(minnie) {
     el.classList.toggle("target", lane.has(r + "," + c) && !isPicked && !MARK_CLASSES[mark]);
     let label = `${MARK_NAME[mark] || "Empty"}, row ${r + 1}, column ${c + 1}`;
     if (isPicked) label += ", picked: tap to turn it around";
-    else if (editing && lane.has(r + "," + c) && !MARK_CLASSES[mark]) label += ", move it here";
+    else if (minnie.editing && lane.has(r + "," + c) && !MARK_CLASSES[mark]) label += ", move it here";
     if (el.classList.contains("suggested")) label += ", best move";
     el.setAttribute("aria-label", label);
   }));
 
   container.classList.toggle("ai-turn", aiTurn);
-  boardEl.classList.toggle("editing", !!editing);
+  boardEl.classList.toggle("editing", !!minnie.editing);
 
   statusEl.classList.toggle("is-over", over);
   if (drawn) statusEl.textContent = "A draw: the same position came up three times.";
@@ -61,15 +61,15 @@ function render(minnie) {
   hintEl.textContent = hintText(minnie, player, over, aiTurn);
   turnEl.textContent = S.NAMES[3 - player] + "'s turn instead";
   turnEl.disabled = aiTurn;
-  editEl.textContent = editing ? "Done" : "Edit board";
+  editEl.textContent = minnie.editing ? "Done" : "Edit board";
   editEl.disabled = aiTurn;
-  editEl.classList.toggle("ps-btn--primary", !!editing);
-  clearEl.hidden = !editing;
+  editEl.classList.toggle("ps-btn--primary", !!minnie.editing);
+  clearEl.hidden = !minnie.editing;
 }
 
 function hintText(minnie, player, over, aiTurn) {
-  if (editing) {
-    return editing.picked
+  if (minnie.editing) {
+    return pickedPiece
       ? "Tap a square on its lane to move it there, or the piece again to turn it around. Tap Done when the board matches yours."
       : "Tap a piece, then a square on its lane to move it there. Tap Done when the board matches yours.";
   }
@@ -77,10 +77,10 @@ function hintText(minnie, player, over, aiTurn) {
   if (aiTurn) return `MinnieMax is choosing ${S.NAMES[player]}'s move…`;
   if (!minnie.shouldShowBestMove()) return "Your move: tap one of your pieces to move it.";
   if (!scores) return "Thinking…";
-  if (!scores.length) return "";
-  const { score, depth } = scores[0];
-  if (score >= S.WIN) return `${S.NAMES[player]} can force a win: move the highlighted piece.`;
-  if (score <= -S.WIN) return `${S.NAMES[3 - player]} can force a win from here. The highlighted piece holds out longest.`;
+  const { depth } = scores[0];
+  const { outcome } = MinnieMax.readScore(scores[0], S.WIN);
+  if (outcome === "win") return `${S.NAMES[player]} can force a win: move the highlighted piece.`;
+  if (outcome === "lose") return `${S.NAMES[3 - player]} can force a win from here. The highlighted piece holds out longest.`;
   return `Best move, looking ${depth === 1 ? "1 move" : `${depth} moves`} ahead: the highlighted piece.`;
 }
 
@@ -89,11 +89,9 @@ function hintText(minnie, player, over, aiTurn) {
 function think(minnie) {
   scores = null;
   render(minnie);
-  if (editing || !minnie.shouldShowBestMove() || minnie.isDrawByRepetition()) return; // "Highlight best move" is off, or MinnieMax is to move
-  minnie.getScoredMoves().then((scored) => {
-    // null: the board changed while it was waiting to think. []: the game is over.
-    if (!scored || editing || !minnie.shouldShowBestMove()) return;
-    scores = scored;
+  minnie.getSuggestions().then((moves) => {
+    if (!moves) return; // nothing to show, or the board has changed since
+    scores = moves;
     render(minnie);
   });
 }
@@ -111,77 +109,54 @@ function tap(minnie, ri, ci) {
 
 /** A tap while editing: pick a piece, then put it on a square of its lane. */
 function editTap(minnie, r, c) {
-  const { picked, places } = editing;
+  const { places } = minnie.editing.state, picked = pickedPiece;
   if (picked) {
     const next = S.placePiece(places, picked.player, picked.k, r, c);
     if (next) {
-      editing.places = next;
+      minnie.editing.state.places = next;
       return render(minnie);
     }
   }
-  editing.picked = S.pieceAt(places, r, c);
+  pickedPiece = S.pieceAt(places, r, c);
   render(minnie);
 }
 
-/** Hand the turn to the other player without moving anything. */
-function switchTurn(minnie) {
-  if (editing) {
-    editing.player = 3 - editing.player;
-    return render(minnie);
-  }
-  const { state, player } = minnie.getState();
-  minnie.replaceState(state, 3 - player);
-}
-
 function startEditing(minnie) {
-  const { state, player } = minnie.getState();
-  editing = { places: S.placesOf(state) || S.startPlaces(), player, picked: null, top: minnie.getState(), length: minnie.history.length };
-  think(minnie);
+  pickedPiece = null;
+  minnie.startEditing({ places: S.placesOf(minnie.getState().state) || S.startPlaces() });
 }
 
 /** Keep the edited board as a new step, so Undo brings back the old one. */
 function stopEditing(minnie) {
-  const { places, player } = editing;
-  const { state, player: was } = minnie.getState();
-  editing = null;
-  const next = S.boardOf(places);
-  if (next.flat().join("") !== state.flat().join("")) minnie.pushState(next, player);
-  else if (player !== was) minnie.replaceState(state, player);
-  else if (minnie.isAiTurn()) minnie.replaceState(state, player); // nothing changed, but MinnieMax was given this side meanwhile
-  else think(minnie); // nothing changed: just show the advice again
+  minnie.stopEditing(shown(minnie).state);
 }
 
 new MinnieMax({
   el: document.querySelector(".minniemax"),
   localStorageKey: STORAGE_KEY,
   ...S.config, // the rules, and isValidState: a save from an older or broken copy keeps only the steps that make sense
-  isGameOver: ({ state }) => !!editing || S.isGameOver({ state }), // MinnieMax waits while the board is being edited
-  onChange: ({ minnie }) => {
-    // Undo and New Game drop an unfinished edit; a new choice in the control bar keeps it.
-    if (editing && (minnie.history.length !== editing.length || minnie.getState() !== editing.top)) editing = null;
-    think(minnie);
-  },
+  onChange: ({ minnie }) => think(minnie),
   onReady: ({ minnie }) => {
     boardEl.addEventListener("click", (e) => {
       const el = e.target.closest(".row > button");
       if (!el) return;
       const r = cells.findIndex((row) => row.includes(el));
       const c = cells[r].indexOf(el);
-      if (editing) editTap(minnie, r, c);
+      if (minnie.editing) editTap(minnie, r, c);
       else tap(minnie, r, c);
     });
-    turnEl.addEventListener("click", () => switchTurn(minnie));
-    editEl.addEventListener("click", () => (editing ? stopEditing(minnie) : startEditing(minnie)));
+    turnEl.addEventListener("click", () => minnie.switchTurn());
+    editEl.addEventListener("click", () => (minnie.editing ? stopEditing(minnie) : startEditing(minnie)));
     clearEl.addEventListener("click", () => {
-      if (!editing) return;
-      editing.places = S.startPlaces();
-      editing.picked = null;
+      if (!minnie.editing) return;
+      minnie.editing.state.places = S.startPlaces();
+      pickedPiece = null;
       render(minnie);
     });
     window.SquadroApp = {
       minnie, tap,
       get scores() { return scores; },
-      get editing() { return !!editing; },
+      get editing() { return !!minnie.editing; },
     };
   },
 });
