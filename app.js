@@ -88,7 +88,7 @@ function hintText(minnie, player, over, aiTurn) {
   const { depth } = scores[0];
   const { outcome } = MinnieMax.readScore(scores[0], S.WIN);
   if (outcome === "win") return `${S.NAMES[player]} can force a win: move the highlighted piece.`;
-  if (outcome === "lose") return `${S.NAMES[3 - player]} can force a win from here. The highlighted piece holds out longest.`;
+  if (outcome === "lose") return `${S.NAMES[3 - player]} can force a win from here. Best try: the highlighted piece.`;
   return `Best move, looking ${depth === 1 ? "1 move" : `${depth} moves`} ahead: the highlighted piece.`;
 }
 
