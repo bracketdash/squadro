@@ -157,7 +157,7 @@ const findInCol = (s, c, p) => s.findIndex((row) => row[c] === p);
 {
   /* ---------- the last move, marked on the board ---------- */
   const G = require("../squadro.js");
-  let wrong = 0, found = 0, all = 0;
+  let wrong = 0, found = 0, all = 0, badJumps = 0, jumps = 0;
   for (let g = 0; g < 30; g++) {
     const history = [{ state: G.initialState(), player: 1 }];
     for (let k = 0; k < 60; k++) {
@@ -166,12 +166,22 @@ const findInCol = (s, c, p) => s.findIndex((row) => row[c] === p);
       const m = moves[Math.floor(Math.random() * moves.length)], next = G.getNextState({ state, player, move: m });
       history.push(next);
       const last = G.lastMove(history);
+      // Take the moved piece and the ones sent back off the old board, put them on the new one: nothing else may differ.
+      const back = G.sentBack(history), touched = new Set([last.from, last.to, ...back.flatMap((x) => [x.from, x.to])].map(String));
+      jumps += back.length;
+      state.forEach((row, r) => row.forEach((cell, c) => { if (cell !== next.state[r][c] && !touched.has(r + "," + c)) badJumps++; }));
+      for (const { from, to } of back) {
+        const between = [0, 1].every((i) => (from[i] - m[i ? "ci" : "ri"]) * (from[i] - last.to[i]) <= 0);
+        if (!between || state[from[0]][from[1]] !== next.state[to[0]][to[1]]) badJumps++;
+      }
       all++;
       if (last === null || !(last.from.join() === [m.ri, m.ci].join() && "<>^v".includes(next.state[last.to[0]][last.to[1]]))) wrong++;
       else found++;
     }
   }
   eq("the last move is found in random games", wrong, 0);
+  eq("the pieces jumped are found too, each on the way and sent back facing the same way", badJumps, 0);
+  check("with plenty of jumps", jumps > 50, jumps);
   check("every time", found === all, { found, all });
   const start = { state: G.initialState(), player: 1 };
   eq("no last move in a new game", G.lastMove([start]), null);

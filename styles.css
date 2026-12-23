@@ -12,6 +12,7 @@
   display: flex;
   flex-direction: column;
   gap: 3px;
+  isolation: isolate;
   margin: 0 auto;
   padding: 6px;
   width: fit-content;
@@ -68,11 +69,18 @@
   filter: brightness(1.1);
 }
 
-/* Each piece is rounded at the end it's heading for. */
-.down.orange::after { border-radius: 3px 3px 50% 50%; }
-.up.orange::after { border-radius: 50% 50% 3px 3px; }
-.rightward.lime::after { border-radius: 3px 50% 50% 3px; }
-.leftward.lime::after { border-radius: 50% 3px 3px 50%; }
+/* Each piece is rounded at the end it's heading for. app.js uses these too, to turn a piece around. */
+.board {
+  --down: 3px 3px 50% 50%;
+  --up: 50% 50% 3px 3px;
+  --rightward: 3px 50% 50% 3px;
+  --leftward: 50% 3px 3px 50%;
+}
+
+.down.orange::after { border-radius: var(--down); }
+.up.orange::after { border-radius: var(--up); }
+.rightward.lime::after { border-radius: var(--rightward); }
+.leftward.lime::after { border-radius: var(--leftward); }
 
 .row > .orange::after {
   background: var(--ps-piece-orange);

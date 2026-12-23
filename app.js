@@ -92,6 +92,63 @@ function hintText(minnie, player, over, aiTurn) {
   return `Best move, looking ${depth === 1 ? "1 move" : `${depth} moves`} ahead: the highlighted piece.`;
 }
 
+/* ---------- showing a move happen ---------- */
+
+/** How many times normal speed to play: the switch in the header (speed.js, shared by all the apps). */
+const rate = () => window.AnimationSpeed?.rate() ?? 1;
+const SHAPES = { v: "var(--down)", "^": "var(--up)", ">": "var(--rightward)", "<": "var(--leftward)" };
+let seen = null; // the last step drawn, so only a new move is animated
+let moving = []; // the animations running now
+
+/** Stop what's playing: the board is up to date already, so it's just drawn as it is. */
+function stopMoving() {
+  moving.forEach((a) => a.cancel());
+  moving = [];
+}
+
+/**
+ * Show the last move happening: the piece slides along its lane, and each one it jumps slides back
+ * to its edge as it's passed. The board underneath is already up to date. Only for a new move, not
+ * for Undo, editing or a reload.
+ */
+function animate(minnie) {
+  const { history } = minnie;
+  const now = history[history.length - 1], before = history[history.length - 2];
+  if (now === seen) return; // only a setting changed
+  const isNew = !!before && before === seen;
+  seen = now;
+  stopMoving();
+  if (!isNew || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const last = S.lastMove(history);
+  if (!last) return; // the board was edited, or the turn handed over
+  const SQUARE = 130, BACK = 340, TURN = 160;
+
+  const middle = ([r, c]) => {
+    const box = cells[r][c].getBoundingClientRect();
+    return [box.left + box.width / 2, box.top + box.height / 2];
+  };
+  const slide = (from, to, delay, duration, easing) => {
+    const [x0, y0] = middle(from), [x1, y1] = middle(to);
+    const old = before.state[from[0]][from[1]], mark = now.state[to[0]][to[1]];
+    // At the far edge it gets there first, then turns around.
+    const turn = old === mark ? 0 : TURN, there = duration / (duration + turn);
+    const a = cells[to[0]][to[1]].animate([
+      { transform: `translate(${x0 - x1}px, ${y0 - y1}px)`, borderRadius: SHAPES[old], zIndex: 2, easing },
+      ...(turn ? [{ transform: "none", borderRadius: SHAPES[old], zIndex: 2, offset: there }] : []),
+      { transform: "none", borderRadius: SHAPES[mark], zIndex: 2 },
+    ], { pseudoElement: "::after", delay, duration: duration + turn, fill: "backwards" });
+    a.playbackRate = rate();
+    moving.push(a);
+    return delay + duration + turn;
+  };
+  const apart = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
+  const ends = [slide(last.from, last.to, 0, apart(last.from, last.to) * SQUARE, "linear")];
+  for (const { from, to } of S.sentBack(history)) {
+    ends.push(slide(from, to, (apart(last.from, from) - 0.5) * SQUARE, BACK, "ease-in-out"));
+  }
+  minnie.minMoveTime = (Math.max(...ends) + 250) / rate(); // MinnieMax's next move waits for this one to play out
+}
+
 /* ---------- thinking ---------- */
 
 function think(minnie) {
@@ -143,7 +200,10 @@ new MinnieMax({
   el: document.querySelector(".minniemax"),
   localStorageKey: STORAGE_KEY,
   ...S.config, // the rules, and isValidState: a save from an older or broken copy keeps only the steps that make sense
-  onChange: ({ minnie }) => think(minnie),
+  onChange: ({ minnie }) => {
+    think(minnie);
+    animate(minnie);
+  },
   onReady: ({ minnie }) => {
     boardEl.addEventListener("click", (e) => {
       const el = e.target.closest(".row > button");
@@ -155,6 +215,7 @@ new MinnieMax({
     });
     undoEl.addEventListener("click", () => minnie.undo());
     turnEl.addEventListener("click", () => minnie.switchTurn());
+    editEl.addEventListener("click", stopMoving);
     editEl.addEventListener("click", () => (minnie.editing ? stopEditing(minnie) : startEditing(minnie)));
     clearEl.addEventListener("click", () => {
       if (!minnie.editing) return;

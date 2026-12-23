@@ -292,7 +292,6 @@
   /** A saved step that makes sense: a board a game could have, with five pieces a side each in its lane. */
   const isValidState = ({ state }) => placesOf(state) !== null;
 
-  /** What MinnieMax needs, passed straight into its config. */
   /**
    * Where the last piece moved from and to, to mark it on the board. null when there isn't one
    * to show: a new game, or a board that was edited.
@@ -311,11 +310,21 @@
     return { from: [ri, ci], to };
   };
 
+  /** The pieces the last move jumped, and where each was sent back to: [{ from, to }], or none. */
+  const sentBack = (history) => {
+    const last = lastMove(history);
+    if (!last) return [];
+    const [before, now] = history.slice(-2), theirs = 3 - before.player;
+    const was = placesOf(before.state)[theirs], is = placesOf(now.state)[theirs];
+    return was.flatMap((p, k) => (p === is[k] ? [] : [{ from: cellOf(theirs, k, p), to: cellOf(theirs, k, is[k]) }]));
+  };
+
+  /** What MinnieMax needs, passed straight into its config. */
   const config = { initialState: initialState(), getMoves, getNextState, getStateScore, getStateKey, isGameOver, isValidState };
 
   const api = {
     NAMES, WIN, HOME, config, initialState, getMoves, getNextState, getStateScore, getStateKey, isGameOver, isValidState,
-    winnerOf, homeCount, cellOf, placesOf, boardOf, pieceAt, laneOf, placePiece, startPlaces, lastMove,
+    winnerOf, homeCount, cellOf, placesOf, boardOf, pieceAt, laneOf, placePiece, startPlaces, lastMove, sentBack,
   };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.Squadro = api;

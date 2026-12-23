@@ -1,7 +1,7 @@
 # Squadro Helper
 
 1. Go here: https://bracketdash.github.io/squadro/
-2. Play the game as normal: tap one of your pieces to move it along its lane. Lime goes first. The line above the board says whose turn it is, and who won. The last move is marked in yellow, where the piece was and where it went.
+2. Play the game as normal: tap one of your pieces to move it along its lane. Lime goes first. The line above the board says whose turn it is, and who won. The piece slides to where it stops, and any it jumps slide back to their edge. The last move is marked in yellow, where the piece was and where it went. The arrow at the top right switches between normal and fast animations. (If your device is set to reduce motion, the pieces just change places.)
 3. See the best next move: the piece to move is highlighted, and the hint under the board says when a player can force a win.
 4. To match a game already in progress, tap Edit board, tap a piece, then a square on its lane to move it there (tap the piece again to turn it around, so it's coming back; a piece coming back onto its own edge is home), then tap Done. Switch whose turn it is at any time and undo moves (on a phone, with the arrow beside whose turn it is).
 5. Or play against MinnieMax: the control bar has a row for each player: P1 for Lime (who moves first) and P2 for Orange. Choose Low, Mid or High in one row and MinnieMax plays that side by itself, thinking that hard; Manual, the default, is you. *Highlight best move*, under the rows, shows you the best move on your turns; untick it to play on your own. Choose an effort in both rows to watch MinnieMax play itself.
@@ -18,4 +18,4 @@ Jumped pieces go back to the start of their trip, so a game could go around in c
 
 [MinnieMax](https://bracketdash.github.io/minnie-max/) does the thinking and draws the control bar, and [Playset](https://bracketdash.github.io/playset/) draws the page: its stylesheet, the help window and the light / dark / system switch. Both load from jsDelivr, so the folder is just the page, `app.js` (the page's code), `squadro.js` (the rules) and `styles.css`. Open `index.html` straight from disk, or see it live. The tests use the seeded random numbers from Playset's utils plugin.
 
-Tests: `npm install`, then `npm test`. `tests/rules.test.js` checks that the last move is found in random games. It also checks the speeds, the jumps, the turn at the far side, the win, which boards a game can have, and moving and turning pieces while editing.
+Tests: `npm install`, then `npm test`. `tests/rules.test.js` checks that the last move, and the pieces it jumped, are found in random games. It also checks the speeds, the jumps, the turn at the far side, the win, which boards a game can have, and moving and turning pieces while editing.
