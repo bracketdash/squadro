@@ -125,7 +125,8 @@ function animate(minnie) {
 
   const middle = ([r, c]) => {
     const box = cells[r][c].getBoundingClientRect();
-    return [box.left + box.width / 2, box.top + box.height / 2];
+    const zoom = box.width / cells[r][c].offsetWidth; // Playset makes everything bigger on a big screen
+    return [(box.left + box.width / 2) / zoom, (box.top + box.height / 2) / zoom];
   };
   const slide = (from, to, delay, duration, easing) => {
     const [x0, y0] = middle(from), [x1, y1] = middle(to);
