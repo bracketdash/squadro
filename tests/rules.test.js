@@ -1,4 +1,4 @@
-// Squadro Helper rule checks. Run with: npm test, or node tests/rules.test.js
+// Squadro Trainer rule checks. Run with: npm test, or node tests/rules.test.js
 const Random = require("playset/utils").random;
 const S = require("../squadro.js");
 const game = S.config;

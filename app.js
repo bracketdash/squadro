@@ -1,5 +1,5 @@
 const S = window.Squadro;
-const STORAGE_KEY = "squadrohelper";
+const STORAGE_KEY = "squadro";
 const DOTS = { 1: "ps-dot--lime", 2: "ps-dot--orange" };
 const MARK_NAME = { v: "Orange piece going down", "^": "Orange piece coming back up", ">": "Lime piece going right", "<": "Lime piece coming back left" };
 const MARK_CLASSES = { v: ["orange", "down"], "^": ["orange", "up"], ">": ["lime", "rightward"], "<": ["lime", "leftward"] };
@@ -200,7 +200,7 @@ function stopEditing(minnie) {
 new MinnieMax({
   el: document.querySelector(".minniemax"),
   localStorageKey: STORAGE_KEY,
-  forceHighlight: "This helper is for finding good moves. It isn't a replacement for Squadro, so the best move always shows. To play without it, get the real game.",
+  forceHighlight: "This trainer is for finding good moves. It isn't a replacement for Squadro, so the best move always shows. To play without it, get the real game.",
   ...S.config, // the rules, and isValidState: a save from an older or broken copy keeps only the steps that make sense
   onChange: ({ minnie }) => {
     think(minnie);

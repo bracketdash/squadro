@@ -1,4 +1,4 @@
-# Squadro Helper
+# Squadro Trainer
 
 1. Go here: https://bracketdash.github.io/squadro/
 2. Play the game as normal: tap one of your pieces to move it along its lane. Lime goes first. The line above the board says whose turn it is, and who won. The piece slides to where it stops, and any it jumps slide back to their edge. The last move is marked in yellow, where the piece was and where it went. The arrow at the top right switches between normal and fast animations. (If your device is set to reduce motion, the pieces just change places.)
