@@ -15,6 +15,7 @@ const boardEl = document.querySelector(".board");
 const cells = Array.from(document.querySelectorAll(".board .row"), (row) => Array.from(row.children));
 
 let pickedPiece = null; // the piece picked up while the board is being edited
+let tools = null;    // the buttons beside the board
 let scores = null;  // MinnieMax's scored moves for the board shown, once they're in
 
 /* ---------- the position ---------- */
@@ -66,13 +67,7 @@ function render(minnie) {
   else statusEl.innerHTML = `<span class="ps-dot ${DOTS[player]}"></span>${S.NAMES[player]} to move`;
 
   hintEl.textContent = hintText(minnie, player, over, aiTurn);
-  undoEl.disabled = !minnie.canUndo();
-  turnEl.textContent = S.NAMES[3 - player] + "'s turn instead";
-  turnEl.disabled = aiTurn;
-  editEl.textContent = minnie.editing ? "Done" : "Edit board";
-  editEl.disabled = aiTurn;
-  editEl.classList.toggle("ps-btn--primary", !!minnie.editing);
-  clearEl.hidden = !minnie.editing;
+  tools?.show();
 }
 
 function hintText(minnie, player, over, aiTurn) {
@@ -94,38 +89,27 @@ function hintText(minnie, player, over, aiTurn) {
 
 /* ---------- showing a move happen ---------- */
 
-/** How many times normal speed to play: the switch in the header (speed.js, shared by all the apps). */
-const rate = () => window.AnimationSpeed?.rate() ?? 1;
 const SHAPES = { v: "var(--down)", "^": "var(--up)", ">": "var(--rightward)", "<": "var(--leftward)" };
-let seen = null; // the last step drawn, so only a new move is animated
-let moving = []; // the animations running now
-
-/** Stop what's playing: the board is up to date already, so it's just drawn as it is. */
-function stopMoving() {
-  moving.forEach((a) => a.cancel());
-  moving = [];
-}
+// The board is up to date before anything moves, so motion.stop() just leaves it as it is.
+const motion = Playset.motion();
 
 /**
  * Show the last move happening: the piece slides along its lane, and each one it jumps slides back
  * to its edge as it's passed. The board underneath is already up to date. Only for a new move, not
  * for Undo, editing or a reload.
  */
-function animate(minnie) {
-  const { history } = minnie;
-  const now = history[history.length - 1], before = history[history.length - 2];
-  if (now === seen) return; // only a setting changed
-  const isNew = !!before && before === seen;
-  seen = now;
-  stopMoving();
-  if (!isNew || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+function animate(minnie, { stepped, before }) {
+  if (!stepped) return; // only a setting changed
+  motion.stop();
+  if (!before || Playset.calm()) return;
+  const { history } = minnie, now = minnie.getState();
   const last = S.lastMove(history);
   if (!last) return; // the board was edited, or the turn handed over
   const SQUARE = 130, BACK = 340, TURN = 160;
 
   const middle = ([r, c]) => {
     const box = cells[r][c].getBoundingClientRect();
-    const zoom = box.width / cells[r][c].offsetWidth; // Playset makes everything bigger on a big screen
+    const zoom = Playset.zoom(cells[r][c]); // Playset makes everything bigger on a big screen
     return [(box.left + box.width / 2) / zoom, (box.top + box.height / 2) / zoom];
   };
   const slide = (from, to, delay, duration, easing) => {
@@ -133,13 +117,11 @@ function animate(minnie) {
     const old = before.state[from[0]][from[1]], mark = now.state[to[0]][to[1]];
     // At the far edge it gets there first, then turns around.
     const turn = old === mark ? 0 : TURN, there = duration / (duration + turn);
-    const a = cells[to[0]][to[1]].animate([
+    motion.run(cells[to[0]][to[1]], [
       { transform: `translate(${x0 - x1}px, ${y0 - y1}px)`, borderRadius: SHAPES[old], zIndex: 2, easing },
       ...(turn ? [{ transform: "none", borderRadius: SHAPES[old], zIndex: 2, offset: there }] : []),
       { transform: "none", borderRadius: SHAPES[mark], zIndex: 2 },
-    ], { pseudoElement: "::after", delay, duration: duration + turn, fill: "backwards" });
-    a.playbackRate = rate();
-    moving.push(a);
+    ], { pseudoElement: "::after", delay, duration: duration + turn });
     return delay + duration + turn;
   };
   const apart = (a, b) => Math.abs(a[0] - b[0]) + Math.abs(a[1] - b[1]);
@@ -147,16 +129,13 @@ function animate(minnie) {
   for (const { from, to } of S.sentBack(history)) {
     ends.push(slide(from, to, (apart(last.from, from) - 0.5) * SQUARE, BACK, "ease-in-out"));
   }
-  minnie.minMoveTime = (Math.max(...ends) + 250) / rate(); // MinnieMax's next move waits for this one to play out
+  minnie.minMoveTime = (Math.max(...ends) + 250) / Playset.speed.rate(); // MinnieMax's next move waits for this one to play out
 }
 
 /* ---------- thinking ---------- */
 
 function think(minnie) {
-  scores = null;
-  render(minnie);
-  minnie.getSuggestions().then((moves) => {
-    if (!moves) return; // nothing to show, or the board has changed since
+  minnie.suggest((moves) => { // at once with none, then again with some to show
     scores = moves;
     render(minnie);
   });
@@ -202,9 +181,9 @@ new MinnieMax({
   localStorageKey: STORAGE_KEY,
   forceHighlight: "This trainer is for finding good moves. It isn't a replacement for Squadro, so the best move always shows. To play without it, get the real game.",
   ...S.config, // the rules, and isValidState: a save from an older or broken copy keeps only the steps that make sense
-  onChange: ({ minnie }) => {
+  onChange: ({ minnie, ...change }) => {
     think(minnie);
-    animate(minnie);
+    animate(minnie, change);
   },
   onReady: ({ minnie }) => {
     boardEl.addEventListener("click", (e) => {
@@ -215,15 +194,17 @@ new MinnieMax({
       if (minnie.editing) editTap(minnie, r, c);
       else tap(minnie, r, c);
     });
-    undoEl.addEventListener("click", () => minnie.undo());
-    turnEl.addEventListener("click", () => minnie.switchTurn());
-    editEl.addEventListener("click", stopMoving);
-    editEl.addEventListener("click", () => (minnie.editing ? stopEditing(minnie) : startEditing(minnie)));
-    clearEl.addEventListener("click", () => {
-      if (!minnie.editing) return;
-      minnie.editing.state.places = S.startPlaces();
-      pickedPiece = null;
-      render(minnie);
+    editEl.addEventListener("click", motion.stop);
+    tools = MinnieMax.bindTools(minnie, {
+      undo: undoEl, turn: turnEl, edit: editEl, clear: clearEl,
+      turnText: (player) => S.NAMES[player] + "'s turn instead",
+      onEdit: () => startEditing(minnie),
+      onDone: () => stopEditing(minnie),
+      onClear() {
+        minnie.editing.state.places = S.startPlaces();
+        pickedPiece = null;
+      },
+      onDraft: () => render(minnie),
     });
     window.SquadroApp = {
       minnie, tap,
